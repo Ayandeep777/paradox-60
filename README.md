@@ -1,5 +1,8 @@
 # PARADOX-60 — Deep-Sea Time-Loop Deduction
 
+> **Live Game:** **[https://ayandeep777.github.io/paradox-60/](https://ayandeep777.github.io/paradox-60/)**  
+> **Portfolio:** **[https://ayandeep777.github.io/Portfolio/](https://ayandeep777.github.io/Portfolio/)**
+
 A photorealistic first-person 3D **time-loop deduction** game built with **Three.js (WebGL2 PBR)**, **React 18**, **TypeScript**, and **Vite 6**.
 
 You wake up inside **Station Borealis-04**, a flooded deep-sea research relay locked in a **60-second containment loop**. Every loop records your exact movements and interactions as a holographic **Chrono-Echo** (`ECHO-01`, `ECHO-02`, `ECHO-03`). Cooperate with your past selves, deduce the 3-digit override code from environmental clues, unlock all three Escape Pod interlocks, and launch before collapse.
@@ -14,7 +17,8 @@ You wake up inside **Station Borealis-04**, a flooded deep-sea research relay lo
 | Mouse / Click-Drag | Look around |
 | `E` | Interact with levers, valve, keypad, or launch button |
 | `R` | Trigger early temporal rewind & record current Echo |
-| `Tab` | Open **Temporal Blueprint** (manage Echo slots & clue log) |
+| `H` | Toggle context-aware in-game **Hint** |
+| `Tab` | Open **Temporal Blueprint** (manage Echo slots, clue log & Mouse Sensitivity) |
 | `1` / `2` / `3` | Choose which Echo slot receives the next recording |
 | `M` | Mute / unmute synthesized Web Audio |
 
