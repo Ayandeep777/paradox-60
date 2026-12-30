@@ -14,6 +14,7 @@ import { GameEngine } from './engine/gameEngine';
 import { ECHO_PALETTE, GameSnapshot, QualityPreset } from './types';
 import { TimelineTablet } from './ui/TimelineTablet';
 import { KeypadModal } from './ui/KeypadModal';
+import { MobileControls } from './ui/MobileControls';
 
 function getContextualHint(snap: GameSnapshot): { title: string; body: string } {
   if (!snap.puzzle.bulkheadOpen) {
@@ -78,6 +79,19 @@ export default function App() {
   const [showBriefing, setShowBriefing] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 900
+      : false
+  );
+
+  useEffect(() => {
+    const check = () => {
+      setIsMobile(window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 900);
+    };
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -133,11 +147,11 @@ export default function App() {
       {/* TITLE SCREEN */}
       {snap?.phase === 'title' && !showBriefing && (
         <div className="title-overlay">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
             <div className="title-kicker">
               <span className="pulse-dot" /> STATION BOREALIS-04 · DEPTH 420M
             </div>
-            <div style={{ display: 'flex', gap: '0.45rem' }}>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
               {(['balanced', 'high', 'ultra'] as QualityPreset[]).map((q) => (
                 <button
                   key={q}
@@ -255,7 +269,7 @@ export default function App() {
                 LOOP <b style={{ color: '#fff' }}>{String(snap.loopNumber).padStart(2, '0')}</b>
               </div>
               <div className="clue-strip">
-                <span style={{ color: 'var(--muted)', fontSize: '0.62rem' }}>CODE</span>
+                <span className="desktop-only" style={{ color: 'var(--muted)', fontSize: '0.62rem' }}>CODE</span>
                 <div className={`clue-box ${snap.clues.digit1Discovered ? 'found' : ''}`}>
                   {snap.clues.digit1Discovered ? snap.clues.digits[0] : '?'}
                 </div>
@@ -278,22 +292,35 @@ export default function App() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.42rem', pointerEvents: 'auto' }}>
+            <div className="hud-top-actions">
               <button
-                className={`btn-ghost ${showHint ? 'active' : ''}`}
+                className={`btn-ghost hud-icon-btn ${showHint ? 'active' : ''}`}
                 onClick={() => setShowHint((prev) => !prev)}
                 title="Contextual hint (H)"
+                aria-label="Toggle hint"
               >
-                <HelpCircle size={14} /> HINT
+                <HelpCircle size={15} /> <span className="btn-label">HINT</span>
               </button>
-              <button className="btn-ghost" onClick={() => engineRef.current?.toggleTablet()}>
-                <Layers size={14} /> TAB
+              <button
+                className="btn-ghost hud-icon-btn"
+                onClick={() => engineRef.current?.toggleTablet()}
+                aria-label="Open timeline blueprint"
+              >
+                <Layers size={15} /> <span className="btn-label">TAB</span>
               </button>
-              <button className="btn-ghost" onClick={() => engineRef.current?.triggerRewind('MANUAL REWIND')}>
-                <RotateCcw size={14} /> R
+              <button
+                className="btn-ghost hud-icon-btn"
+                onClick={() => engineRef.current?.triggerRewind('MANUAL REWIND')}
+                aria-label="Rewind loop"
+              >
+                <RotateCcw size={15} /> <span className="btn-label">R</span>
               </button>
-              <button className="btn-ghost" onClick={() => engineRef.current?.toggleMute()} aria-label="Toggle audio">
-                {snap.isMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              <button
+                className="btn-ghost hud-icon-btn"
+                onClick={() => engineRef.current?.toggleMute()}
+                aria-label="Toggle audio"
+              >
+                {snap.isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
               </button>
             </div>
           </div>
@@ -322,10 +349,22 @@ export default function App() {
             <>
               <div className={`reticle ${snap.prompt ? 'active' : ''}`} />
               {snap.prompt && (
-                <div className="interact-prompt">
+                <button
+                  type="button"
+                  className="interact-prompt"
+                  onClick={() => engineRef.current?.interact()}
+                >
                   <strong>{snap.prompt.label}</strong>
-                  <span>{snap.prompt.hint}</span>
-                </div>
+                  <span>{isMobile ? 'TAP USE TO INTERACT' : snap.prompt.hint}</span>
+                </button>
+              )}
+              {isMobile && (
+                <MobileControls
+                  prompt={snap.prompt}
+                  onMove={(x, y) => engineRef.current?.setVirtualMove(x, y)}
+                  onSprint={(a) => engineRef.current?.setVirtualSprint(a)}
+                  onInteract={() => engineRef.current?.interact()}
+                />
               )}
             </>
           )}
@@ -360,7 +399,7 @@ export default function App() {
               })}
             </div>
 
-            <div className="hud-hint">
+            <div className="hud-hint desktop-only">
               <b>H</b> hint · <b>E</b> interact · <b>R</b> rewind · <b>TAB</b> timeline
             </div>
           </div>

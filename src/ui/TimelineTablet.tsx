@@ -38,7 +38,7 @@ export function TimelineTablet({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
             gap: '0.65rem',
             marginBottom: '1.25rem',
           }}
@@ -78,7 +78,7 @@ export function TimelineTablet({
                   background: isTarget ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.02)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
                     <span className="echo-dot" style={{ background: pal.css, boxShadow: `0 0 10px ${pal.css}` }} />
                     <b style={{ color: pal.css }}>{e.label}</b>

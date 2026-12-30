@@ -152,6 +152,12 @@ export class GameEngine {
   private lastMouseX = 0;
   private lastMouseY = 0;
   private sensitivity = 1.0; // Multiplier applied to base low sensitivity (0.2 .. 2.5)
+  private virtualMoveX = 0;
+  private virtualMoveY = 0;
+  private virtualSprint = false;
+  private lookTouchId: number | null = null;
+  private lastTouchX = 0;
+  private lastTouchY = 0;
 
   // Raycasting & puzzle state
   private raycaster = new THREE.Raycaster();
@@ -230,7 +236,10 @@ export class GameEngine {
     }
 
     this.bindEvents();
-    this.applyQuality('high');
+    const isMobileInit =
+      window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 900;
+    this.applyQuality(isMobileInit ? 'balanced' : 'high');
+    this.updateCameraProjection(w, h);
     this.pushSnapshot();
 
     this.lastFrameTs = performance.now();
@@ -245,16 +254,67 @@ export class GameEngine {
     document.addEventListener('mousemove', this.handleMouseMove);
     this.renderer.domElement.addEventListener('mousedown', this.handleMouseDown);
     window.addEventListener('mouseup', this.handleMouseUp);
+    this.renderer.domElement.addEventListener('touchstart', this.handleTouchStart, { passive: false });
+    this.renderer.domElement.addEventListener('touchmove', this.handleTouchMove, { passive: false });
+    this.renderer.domElement.addEventListener('touchend', this.handleTouchEnd);
+    this.renderer.domElement.addEventListener('touchcancel', this.handleTouchEnd);
+  }
+
+  private updateCameraProjection(w: number, h: number) {
+    const aspect = w / Math.max(1, h);
+    this.camera.aspect = aspect;
+    // Widen vertical FOV slightly on portrait phones so players keep wide horizontal awareness
+    this.camera.fov = aspect < 1 ? Math.min(82, 64 / Math.max(0.74, aspect)) : 64;
+    this.camera.updateProjectionMatrix();
   }
 
   private handleResize = () => {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.updateCameraProjection(w, h);
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
     this.bloomPass.setSize(w, h);
+  };
+
+  private handleTouchStart = (e: TouchEvent) => {
+    this.sound.unlock();
+    if (this.phase !== 'playing' || this.tabletOpen || this.keypadOpen) return;
+    if (this.lookTouchId !== null) return;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    this.lookTouchId = touch.identifier;
+    this.lastTouchX = touch.clientX;
+    this.lastTouchY = touch.clientY;
+  };
+
+  private handleTouchMove = (e: TouchEvent) => {
+    if (this.lookTouchId === null) return;
+    if (this.phase !== 'playing' || this.tabletOpen || this.keypadOpen) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === this.lookTouchId) {
+        e.preventDefault();
+        const dx = t.clientX - this.lastTouchX;
+        const dy = t.clientY - this.lastTouchY;
+        this.lastTouchX = t.clientX;
+        this.lastTouchY = t.clientY;
+        const touchSens = 0.0024 * this.sensitivity;
+        this.yaw -= dx * touchSens;
+        this.pitch = THREE.MathUtils.clamp(this.pitch - dy * touchSens, -1.25, 1.25);
+        break;
+      }
+    }
+  };
+
+  private handleTouchEnd = (e: TouchEvent) => {
+    if (this.lookTouchId === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === this.lookTouchId) {
+        this.lookTouchId = null;
+        break;
+      }
+    }
   };
 
   private handlePointerLockChange = () => {
@@ -531,6 +591,21 @@ export class GameEngine {
   // =========================================================================
   // INTERACTIONS & RAYCAST
   // =========================================================================
+  interact() {
+    this.sound.unlock();
+    if (this.phase !== 'playing' || this.tabletOpen || this.keypadOpen) return;
+    this.triggerInteract();
+  }
+
+  setVirtualMove(x: number, y: number) {
+    this.virtualMoveX = THREE.MathUtils.clamp(x, -1, 1);
+    this.virtualMoveY = THREE.MathUtils.clamp(y, -1, 1);
+  }
+
+  setVirtualSprint(active: boolean) {
+    this.virtualSprint = active;
+  }
+
   private triggerInteract() {
     if (!this.currentPrompt) return;
     const id = this.currentPrompt.id;
@@ -852,9 +927,12 @@ export class GameEngine {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) wish.sub(forward);
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) wish.add(right);
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) wish.sub(right);
-    if (wish.lengthSq() > 0) wish.normalize();
+    if (Math.abs(this.virtualMoveY) > 0.04) wish.addScaledVector(forward, this.virtualMoveY);
+    if (Math.abs(this.virtualMoveX) > 0.04) wish.addScaledVector(right, this.virtualMoveX);
+    if (wish.lengthSq() > 1) wish.normalize();
 
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 5.1 : 3.65;
+    const sprint =
+      this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint ? 5.1 : 3.65;
     this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, wish.x * sprint, dt * 10);
     this.playerVel.z = THREE.MathUtils.lerp(this.playerVel.z, wish.z * sprint, dt * 10);
 
@@ -1158,6 +1236,10 @@ export class GameEngine {
     document.removeEventListener('mousemove', this.handleMouseMove);
     this.renderer.domElement.removeEventListener('mousedown', this.handleMouseDown);
     window.removeEventListener('mouseup', this.handleMouseUp);
+    this.renderer.domElement.removeEventListener('touchstart', this.handleTouchStart);
+    this.renderer.domElement.removeEventListener('touchmove', this.handleTouchMove);
+    this.renderer.domElement.removeEventListener('touchend', this.handleTouchEnd);
+    this.renderer.domElement.removeEventListener('touchcancel', this.handleTouchEnd);
     this.echoRigs.forEach((r) => r.dispose());
     this.world.dispose();
     this.envMap.dispose();
